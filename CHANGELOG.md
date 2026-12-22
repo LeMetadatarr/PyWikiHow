@@ -1,38 +1,48 @@
 # Changelog
 
-## [0.5.6a4](https://github.com/TigreGotico/PyWikiHow/tree/0.5.6a4) (2026-07-30)
+## [0.5.7a1](https://github.com/LeMetadatarr/PyWikiHow/tree/0.5.7a1) (2026-12-22)
 
-[Full Changelog](https://github.com/TigreGotico/PyWikiHow/compare/0.5.6a3...0.5.6a4)
-
-**Merged pull requests:**
-
-- docs: rewrite README in Simplified Technical English [\#11](https://github.com/TigreGotico/PyWikiHow/pull/11) ([JarbasAl](https://github.com/JarbasAl))
-
-## [0.5.6a3](https://github.com/TigreGotico/PyWikiHow/tree/0.5.6a3) (2025-12-19)
-
-[Full Changelog](https://github.com/TigreGotico/PyWikiHow/compare/0.5.6a2...0.5.6a3)
+[Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/0.5.6a4...0.5.7a1)
 
 **Merged pull requests:**
 
-- Update actions/checkout action to v6 [\#6](https://github.com/TigreGotico/PyWikiHow/pull/6) ([renovate[bot]](https://github.com/apps/renovate))
-- Update dependency python to 3.14 [\#5](https://github.com/TigreGotico/PyWikiHow/pull/5) ([renovate[bot]](https://github.com/apps/renovate))
+- fix\(ci\): use the shared build and release workflows [\#14](https://github.com/LeMetadatarr/PyWikiHow/pull/14) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+- deep: bugs, real-fixture tests, docs/examples [\#13](https://github.com/LeMetadatarr/PyWikiHow/pull/13) ([JarbasAl](https://github.com/JarbasAl))
+- docs: QA pass — accuracy, org-move URLs, related projects [\#12](https://github.com/LeMetadatarr/PyWikiHow/pull/12) ([JarbasAl](https://github.com/JarbasAl))
 
-## [0.5.6a2](https://github.com/TigreGotico/PyWikiHow/tree/0.5.6a2) (2025-12-19)
+## [0.5.6a4](https://github.com/LeMetadatarr/PyWikiHow/tree/0.5.6a4) (2026-07-30)
 
-[Full Changelog](https://github.com/TigreGotico/PyWikiHow/compare/0.5.6a1...0.5.6a2)
-
-**Merged pull requests:**
-
-- Configure Renovate [\#4](https://github.com/TigreGotico/PyWikiHow/pull/4) ([renovate[bot]](https://github.com/apps/renovate))
-- Add the article 'parts' subdivision, as marked on the TODO list [\#2](https://github.com/TigreGotico/PyWikiHow/pull/2) ([NaelsonDouglas](https://github.com/NaelsonDouglas))
-
-## [0.5.6a1](https://github.com/TigreGotico/PyWikiHow/tree/0.5.6a1) (2024-10-25)
-
-[Full Changelog](https://github.com/TigreGotico/PyWikiHow/compare/96f2516f3949af064340842a7833996c834028fe...0.5.6a1)
+[Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/0.5.6a3...0.5.6a4)
 
 **Merged pull requests:**
 
-- feat:semver [\#3](https://github.com/TigreGotico/PyWikiHow/pull/3) ([JarbasAl](https://github.com/JarbasAl))
+- docs: rewrite README in Simplified Technical English [\#11](https://github.com/LeMetadatarr/PyWikiHow/pull/11) ([JarbasAl](https://github.com/JarbasAl))
+
+## [0.5.6a3](https://github.com/LeMetadatarr/PyWikiHow/tree/0.5.6a3) (2025-12-19)
+
+[Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/0.5.6a2...0.5.6a3)
+
+**Merged pull requests:**
+
+- Update actions/checkout action to v6 [\#6](https://github.com/LeMetadatarr/PyWikiHow/pull/6) ([renovate[bot]](https://github.com/apps/renovate))
+- Update dependency python to 3.14 [\#5](https://github.com/LeMetadatarr/PyWikiHow/pull/5) ([renovate[bot]](https://github.com/apps/renovate))
+
+## [0.5.6a2](https://github.com/LeMetadatarr/PyWikiHow/tree/0.5.6a2) (2025-12-19)
+
+[Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/0.5.6a1...0.5.6a2)
+
+**Merged pull requests:**
+
+- Configure Renovate [\#4](https://github.com/LeMetadatarr/PyWikiHow/pull/4) ([renovate[bot]](https://github.com/apps/renovate))
+- Add the article 'parts' subdivision, as marked on the TODO list [\#2](https://github.com/LeMetadatarr/PyWikiHow/pull/2) ([NaelsonDouglas](https://github.com/NaelsonDouglas))
+
+## [0.5.6a1](https://github.com/LeMetadatarr/PyWikiHow/tree/0.5.6a1) (2024-10-25)
+
+[Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/96f2516f3949af064340842a7833996c834028fe...0.5.6a1)
+
+**Merged pull requests:**
+
+- feat:semver [\#3](https://github.com/LeMetadatarr/PyWikiHow/pull/3) ([JarbasAl](https://github.com/JarbasAl))
 
 
 
