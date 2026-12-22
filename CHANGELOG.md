@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.8a1](https://github.com/LeMetadatarr/PyWikiHow/tree/0.5.8a1) (2026-12-22)
+
+[Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/0.5.7a1...0.5.8a1)
+
+**Merged pull requests:**
+
+- fix: require Python 3.11 and move metadata to pyproject.toml [\#17](https://github.com/LeMetadatarr/PyWikiHow/pull/17) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.5.7a1](https://github.com/LeMetadatarr/PyWikiHow/tree/0.5.7a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/0.5.6a4...0.5.7a1)
