@@ -1,3 +1,29 @@
 [build-system]
-requires = ["setuptools>=64"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
+
+[project]
+name = "pywikihow"
+dynamic = ["version"]
+description = "unofficial wikihow python api"
+readme = "README.md"
+license = "MIT"
+authors = [{name = "jarbasai", email = "jarbasai@mailfence.com"}]
+requires-python = ">=3.11"
+dependencies = [
+    "requests",
+    "bs4",
+    "requests-cache",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/LeMetadatarr/PyWikiHow"
+
+[tool.setuptools]
+packages = ["pywikihow"]
+
+[tool.setuptools.dynamic]
+version = {attr = "pywikihow.version.__version__"}
