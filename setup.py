@@ -58,6 +58,7 @@ setup(
     name='pywikihow',
     version=get_version(),
     packages=['pywikihow'],
+    python_requires='>=3.11',
     url='https://github.com/LeMetadatarr/PyWikiHow',
     install_requires=required('requirements.txt'),
     extras_require={'test': ['pytest']},
