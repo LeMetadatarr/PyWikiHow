@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.0a1](https://github.com/LeMetadatarr/PyWikiHow/tree/1.0.0a1) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/0.5.8a1...1.0.0a1)
+
+**Breaking changes:**
+
+- fix!: raise on a failed page, and count steps from 1 in each part [\#20](https://github.com/LeMetadatarr/PyWikiHow/pull/20) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.5.8a1](https://github.com/LeMetadatarr/PyWikiHow/tree/0.5.8a1) (2026-12-22)
 
 [Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/0.5.7a1...0.5.8a1)
