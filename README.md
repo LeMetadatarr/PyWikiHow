@@ -72,7 +72,7 @@ how_to.print(extended=True)
 
 ```
 
-Some articles divide their steps into parts. The `part` field of a step holds the name of its parent part.
+Some articles divide their steps into parts. The `part` field of a step holds the name of its parent part. `number` counts from 1 in each part, so `part` and `number` together identify a step.
 
 ```python
 print(first_step.part)
@@ -85,6 +85,19 @@ for step in how_to.steps:
     if step.picture:
         print(step.number, step.picture)
 ```
+
+### Errors
+
+A failed request raises a `requests` exception. A page that is not the expected page raises `pywikihow.exceptions.ParseError`, so an empty search result means no match.
+
+A result page of a search that cannot be read does not stop the search. `search_wikihow` logs a warning and returns the other hits in a list; its `failed` attribute maps each unread page to its error. It raises `ParseError` only when there is no hit and a page failed. It stops at `max_results` hits. `WikiHow.search` yields the hits, and when a failed page left fewer than `max_results` of them, raises `ParseError` after the last one.
+
+```python
+how_tos = search_wikihow("buy bitcoin")
+for url, error in how_tos.failed.items():
+    print(url, error)
+```
+ A request waits 30 seconds at most; assign `pywikihow.timeout` to change this.
 
 ### ToDo
 

@@ -1,19 +1,25 @@
+import logging
 import re
 from urllib.parse import quote, unquote
 
 import bs4
+import requests
 from pywikihow.exceptions import ParseError, UnsupportedLanguage
 from datetime import timedelta
 from requests_cache import CachedSession
 
 expire_after = timedelta(hours=1)
 session = CachedSession(backend='memory', expire_after=expire_after)
+#: seconds to wait for a reply; assign another value to change it
+timeout = 30
+LOG = logging.getLogger(__name__)
 
 
 def get_html(url):
     headers = {
         'User-Agent': "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:41.0) Gecko/20100101 Firefox/41.0"}
-    r = session.get(url, headers=headers)
+    r = session.get(url, headers=headers, timeout=timeout)
+    r.raise_for_status()
     html = r.text.encode("utf8")
     return html
 
@@ -112,7 +118,7 @@ class HowTo:
 
     @property
     def n_steps(self):
-        return len(self._steps)
+        return len(self.steps)
 
     def print(self, extended=False):
         if not extended:
@@ -161,8 +167,12 @@ class HowTo:
                 stick_name = ''
             else:
                 stick_name = stick_name.text.strip()
+            # sections without a method label are told apart by their headline
+            part = stick_name
+            if not part and len(stickys) > 1:
+                part = stick_title.text.strip()
             step_html = sticky.find_all("div", {"class": "step"})
-            for (html_count, html) in enumerate(step_html):
+            for (html_count, html) in enumerate(step_html, 1):
                 # This finds and cleans weird tags from the step data
                 if html.script:
                     for script in html.find_all("script"):
@@ -175,7 +185,7 @@ class HowTo:
                 for _extra_div in html.find("b").find_all("div"):
                     summary = summary.replace(_extra_div.text, "")
 
-                step = HowToStep(html_count, summary, part=stick_name)
+                step = HowToStep(html_count, summary, part=part)
                 ex_step = html
                 for b in ex_step.find_all("b"):
                     b.decompose()
@@ -183,6 +193,8 @@ class HowTo:
                 if stick_name:
                     step._title = stick_title.text.strip()
                 self._steps.append(step)
+        if not self._steps:
+            raise ParseError("no steps found")
 
     def _parse_pictures(self, soup):
         # Step pictures are not nested inside their "step" div. Each one is
@@ -204,15 +216,18 @@ class HowTo:
             if pic:
                 self._steps[index]._picture = pic
 
-    def _parse(self):
+    def _parse(self, html=None):
         try:
-            html = get_html(self._url)
+            if html is None:
+                html = get_html(self._url)
             soup = bs4.BeautifulSoup(html, 'html.parser')
             self._parse_title(soup)
             self._parse_intro(soup)
             self._parse_steps(soup)
             self._parse_pictures(soup)
             self._parsed = True
+        except requests.RequestException:
+            raise
         except Exception as e:
             raise ParseError(str(e)) from e
 
@@ -258,32 +273,80 @@ class WikiHow:
 
     @staticmethod
     def search(search_term, max_results=-1, lang="en"):
+        """Yield the articles of the search results.
+
+        A failed search page raises at once. A result page that cannot be
+        read is logged and skipped. When that leaves fewer than
+        ``max_results`` hits, one :class:`ParseError` that names the failed
+        pages follows the last hit.
+        """
+        failed = {}
+        hits = 0
+        for how_to in WikiHow._search(search_term, max_results, lang, failed):
+            hits += 1
+            yield how_to
+        if failed and not 0 < max_results <= hits:
+            raise _unreadable(failed)
+
+    @staticmethod
+    def _search(search_term, max_results, lang, failed):
+        """Yield the readable hits and put the other pages into ``failed``."""
         lang = lang.split("-")[0].lower()
         if lang not in WikiHow.lang2url:
             raise UnsupportedLanguage
         search_url = WikiHow.lang2url[lang] + \
                      "wikiHowTo?search=" + quote(search_term)
         html = get_html(search_url)
-        soup = bs4.BeautifulSoup(html, 'html.parser').find_all('a', attrs={
-            'class': "result_link"})
-        count = 1
-        for link in soup:
+        soup = bs4.BeautifulSoup(html, 'html.parser')
+        links = soup.find_all('a', attrs={'class': "result_link"})
+        # without a link, only a search page with no result rows means no match
+        if not links and (b'"wgCanonicalSpecialPageName":"LSearch"' not in html
+                          or soup.find(class_="result")):
+            raise ParseError("not a search result page: " + search_url)
+        hits = 0
+        for link in links:
             url = link.get('href')
             if not url.startswith("http"):
                 url = "http://" + url
             how_to = HowTo(url)
             try:
-                how_to._parse()
-            except ParseError:
+                page = get_html(url)
+                # a category or another wiki namespace is not an article
+                if re.search(rb'"wgNamespaceNumber":[1-9]', page):
+                    continue
+                how_to._parse(page)
+            except (requests.RequestException, ParseError) as e:
+                LOG.warning("search result %s not read: %s", url, e)
+                failed[url] = e
                 continue
             yield how_to
-            count += 1
-            if 0 < max_results < count:
+            hits += 1
+            if 0 < max_results <= hits:
                 return
 
 
+class SearchResults(list):
+    """The hits of a search. ``failed`` maps each result page that could not
+    be read to its error."""
+
+    def __init__(self):
+        super().__init__()
+        self.failed = {}
+
+
+def _unreadable(failed):
+    named = "; ".join(f"{url}: {e}" for url, e in failed.items())
+    return ParseError(f"{len(failed)} result page(s) could not be read: {named}")
+
+
 def search_wikihow(query, max_results=10, lang="en"):
-    return list(WikiHow.search(query, max_results, lang))
+    """The readable hits as a :class:`SearchResults`. Raises
+    :class:`ParseError` when there is no hit and a result page failed."""
+    results = SearchResults()
+    results.extend(WikiHow._search(query, max_results, lang, results.failed))
+    if results.failed and not results:
+        raise _unreadable(results.failed)
+    return results
 
 
 if __name__ == "__main__":
