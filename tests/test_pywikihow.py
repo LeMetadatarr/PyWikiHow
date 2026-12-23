@@ -1,8 +1,10 @@
+import io
 import os
 import re
 
 import pytest
 import requests
+import urllib3
 
 import pywikihow
 from pywikihow import HowTo, RandomHowTo, search_wikihow
@@ -342,3 +344,54 @@ class TestStepNumbers:
         _patch_get_html(monkeypatch, {"Tie-a-Tie": page})
         with pytest.raises(ParseError):
             HowTo("https://www.wikihow.com/Tie-a-Tie").n_steps
+
+
+class RandomSite(requests.adapters.BaseAdapter):
+    """The random page redirects to another article at each request."""
+
+    ARTICLES = {"http://www.wikihow.com/Tie-a-Tie": TIE_A_TIE,
+                "http://www.wikihow.com/Fold-a-Fitted-Sheet": FOLD_FITTED_SHEET}
+
+    def __init__(self):
+        super().__init__()
+        self.requested = []
+
+    def send(self, request, **kwargs):
+        self.requested.append(request.url)
+        headers, body, status = {}, self.ARTICLES.get(request.url, b""), 200
+        if request.url.endswith("Special:Randomizer"):
+            turn = sum(u.endswith("Special:Randomizer") for u in self.requested)
+            status, headers = 302, {"Location": list(self.ARTICLES)[(turn - 1) % 2]}
+        raw = urllib3.HTTPResponse(body=io.BytesIO(body), headers=headers, status=status,
+                                   preload_content=False)
+        return requests.adapters.HTTPAdapter().build_response(request, raw)
+
+    def close(self):
+        pass
+
+
+def test_random_howto_asks_the_random_page_each_time(monkeypatch):
+    site = RandomSite()
+    monkeypatch.setitem(pywikihow.session.adapters, "http://", site)
+    pywikihow.session.cache.clear()
+
+    first, second = RandomHowTo().title, RandomHowTo().title
+
+    assert (first, second) == ("Tie a Tie", "Fold a Fitted Sheet")
+    pywikihow.get_html("http://www.wikihow.com/Tie-a-Tie")
+    pywikihow.get_html("http://www.wikihow.com/Tie-a-Tie")
+    assert site.requested.count("http://www.wikihow.com/Tie-a-Tie") == 1
+    pywikihow.session.cache.clear()
+
+
+def test_bold_text_inside_a_step_is_kept(monkeypatch):
+    page = (b'<h1 class="title_lg"><a href="https://www.wikihow.com/Dry">Dry</a></h1>'
+            b'<div class="mf-section-0">Intro</div>'
+            b'<div class="section steps sticky"><span class="mw-headline">Steps</span>'
+            b'<div class="step"><b>Wipe it.</b> A <b>very</b> dry cloth.</div></div>')
+    _patch_get_html(monkeypatch, {"Dry": page})
+
+    step = HowTo("https://www.wikihow.com/Dry", lazy=False).steps[0]
+
+    assert step.summary == "Wipe it."
+    assert step.description == "A very dry cloth."
