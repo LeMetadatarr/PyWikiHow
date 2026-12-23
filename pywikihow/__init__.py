@@ -6,10 +6,11 @@ import bs4
 import requests
 from pywikihow.exceptions import ParseError, UnsupportedLanguage
 from datetime import timedelta
-from requests_cache import CachedSession
+from requests_cache import DO_NOT_CACHE, CachedSession
 
 expire_after = timedelta(hours=1)
-session = CachedSession(backend='memory', expire_after=expire_after)
+session = CachedSession(backend="memory", expire_after=expire_after,
+                        urls_expire_after={"*/Special:Randomizer": DO_NOT_CACHE})
 #: seconds to wait for a reply; assign another value to change it
 timeout = 30
 LOG = logging.getLogger(__name__)
@@ -187,8 +188,7 @@ class HowTo:
 
                 step = HowToStep(html_count, summary, part=part)
                 ex_step = html
-                for b in ex_step.find_all("b"):
-                    b.decompose()
+                ex_step.find("b").decompose()
                 step._description = ex_step.text.strip()
                 if stick_name:
                     step._title = stick_title.text.strip()
