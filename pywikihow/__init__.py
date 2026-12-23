@@ -1,3 +1,4 @@
+import logging
 import re
 from urllib.parse import quote, unquote
 
@@ -11,6 +12,7 @@ expire_after = timedelta(hours=1)
 session = CachedSession(backend='memory', expire_after=expire_after)
 #: seconds to wait for a reply; assign another value to change it
 timeout = 30
+LOG = logging.getLogger(__name__)
 
 
 def get_html(url):
@@ -274,9 +276,21 @@ class WikiHow:
         """Yield the articles of the search results.
 
         A failed search page raises at once. A result page that cannot be
-        read does not stop the search: after the last hit, one
-        :class:`ParseError` names all such pages and holds the hits.
+        read is logged and skipped. When that leaves fewer than
+        ``max_results`` hits, one :class:`ParseError` that names the failed
+        pages follows the last hit.
         """
+        failed = {}
+        hits = 0
+        for how_to in WikiHow._search(search_term, max_results, lang, failed):
+            hits += 1
+            yield how_to
+        if failed and not 0 < max_results <= hits:
+            raise _unreadable(failed)
+
+    @staticmethod
+    def _search(search_term, max_results, lang, failed):
+        """Yield the readable hits and put the other pages into ``failed``."""
         lang = lang.split("-")[0].lower()
         if lang not in WikiHow.lang2url:
             raise UnsupportedLanguage
@@ -289,7 +303,7 @@ class WikiHow:
         if not links and (b'"wgCanonicalSpecialPageName":"LSearch"' not in html
                           or soup.find(class_="result")):
             raise ParseError("not a search result page: " + search_url)
-        results, failed = [], []
+        hits = 0
         for link in links:
             url = link.get('href')
             if not url.startswith("http"):
@@ -302,21 +316,37 @@ class WikiHow:
                     continue
                 how_to._parse(page)
             except (requests.RequestException, ParseError) as e:
-                failed.append((url, e))
+                LOG.warning("search result %s not read: %s", url, e)
+                failed[url] = e
                 continue
-            results.append(how_to)
             yield how_to
-            if 0 < max_results <= len(results):
-                break
-        if failed:
-            named = "; ".join(f"{url}: {e}" for url, e in failed)
-            error = ParseError(f"{len(failed)} result page(s) could not be read: {named}")
-            error.results = results
-            raise error from failed[0][1]
+            hits += 1
+            if 0 < max_results <= hits:
+                return
+
+
+class SearchResults(list):
+    """The hits of a search. ``failed`` maps each result page that could not
+    be read to its error."""
+
+    def __init__(self):
+        super().__init__()
+        self.failed = {}
+
+
+def _unreadable(failed):
+    named = "; ".join(f"{url}: {e}" for url, e in failed.items())
+    return ParseError(f"{len(failed)} result page(s) could not be read: {named}")
 
 
 def search_wikihow(query, max_results=10, lang="en"):
-    return list(WikiHow.search(query, max_results, lang))
+    """The readable hits as a :class:`SearchResults`. Raises
+    :class:`ParseError` when there is no hit and a result page failed."""
+    results = SearchResults()
+    results.extend(WikiHow._search(query, max_results, lang, results.failed))
+    if results.failed and not results:
+        raise _unreadable(results.failed)
+    return results
 
 
 if __name__ == "__main__":

@@ -90,13 +90,12 @@ for step in how_to.steps:
 
 A failed request raises a `requests` exception. A page that is not the expected page raises `pywikihow.exceptions.ParseError`, so an empty search result means no match.
 
-A result page of a search that cannot be read does not stop the search. `WikiHow.search` gives all other hits, then raises one `ParseError` that names the failed pages. `search_wikihow` raises that error too, and `error.results` holds the hits:
+A result page of a search that cannot be read does not stop the search. `search_wikihow` logs a warning and returns the other hits in a list; its `failed` attribute maps each unread page to its error. It raises `ParseError` only when there is no hit and a page failed. It stops at `max_results` hits. `WikiHow.search` yields the hits, and when a failed page left fewer than `max_results` of them, raises `ParseError` after the last one.
 
 ```python
-try:
-    how_tos = search_wikihow("buy bitcoin")
-except ParseError as error:
-    how_tos = error.results
+how_tos = search_wikihow("buy bitcoin")
+for url, error in how_tos.failed.items():
+    print(url, error)
 ```
  A request waits 30 seconds at most; assign `pywikihow.timeout` to change this.
 

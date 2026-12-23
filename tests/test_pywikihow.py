@@ -277,7 +277,7 @@ class TestFailures:
     @pytest.mark.parametrize("dead", [_Reply(404), _Reply(500), _Reply(200, BLOCKED),
                                       requests.ConnectionError("cut")],
                              ids=["404", "500", "blocked", "cut"])
-    def test_one_dead_result_keeps_the_hits(self, monkeypatch, dead):
+    def test_one_dead_result_keeps_the_hits(self, monkeypatch, caplog, dead):
         category = TIE_A_TIE.decode().replace('"wgNamespaceNumber":0', '"wgNamespaceNumber":14')
 
         def answer(url):
@@ -291,15 +291,23 @@ class TestFailures:
                 return dead
             return _Reply(200, TIE_A_TIE.decode())
 
-        _serve(monkeypatch, answer)
+        calls = _serve(monkeypatch, answer)
+        hits = search_wikihow("x", max_results=-1)
+        assert len(hits) == 13  # 15 results, one category, one dead
+        (url, error), = hits.failed.items()
+        assert url.endswith("/Send-Bitcoins") and isinstance(
+            error, (requests.RequestException, ParseError))
+        assert "Send-Bitcoins" in caplog.text
+        # enough hits: no error, and no request past the last hit
+        calls.clear()
+        assert len(search_wikihow("x", max_results=1)) == 1
+        assert len(calls) == 2
+        assert len(list(pywikihow.WikiHow.search("x", max_results=3))) == 3
         hits = []
-        with pytest.raises(ParseError, match=r"^1 result page\(s\).*/Send-Bitcoins") as error:
+        with pytest.raises(ParseError, match=r"^1 result page\(s\).*/Send-Bitcoins"):
             for hit in pywikihow.WikiHow.search("x"):
                 hits.append(hit)
-        assert len(hits) == 13  # 15 results, one category, one dead
-        with pytest.raises(ParseError) as error:
-            search_wikihow("x")
-        assert len(error.value.results) == 10
+        assert len(hits) == 13
 
     def test_timeout_has_a_default_and_can_change(self, monkeypatch):
         calls = _serve(monkeypatch, lambda url: _Reply(200, EMPTY_SEARCH))
