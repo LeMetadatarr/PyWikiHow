@@ -88,7 +88,17 @@ for step in how_to.steps:
 
 ### Errors
 
-A failed request raises a `requests` exception. A page that is not the expected page raises `pywikihow.exceptions.ParseError`, so an empty search result means no match. A request waits 30 seconds at most; assign `pywikihow.timeout` to change this.
+A failed request raises a `requests` exception. A page that is not the expected page raises `pywikihow.exceptions.ParseError`, so an empty search result means no match.
+
+A result page of a search that cannot be read does not stop the search. `WikiHow.search` gives all other hits, then raises one `ParseError` that names the failed pages. `search_wikihow` raises that error too, and `error.results` holds the hits:
+
+```python
+try:
+    how_tos = search_wikihow("buy bitcoin")
+except ParseError as error:
+    how_tos = error.results
+```
+ A request waits 30 seconds at most; assign `pywikihow.timeout` to change this.
 
 ### ToDo
 

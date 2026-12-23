@@ -1,4 +1,5 @@
 import os
+import re
 
 import pytest
 import requests
@@ -136,7 +137,7 @@ class TestSearch:
             monkeypatch,
             {
                 "wikiHowTo?search": SEARCH_BITCOIN,
-                "Tie-a-Tie": TIE_A_TIE,
+                "wikihow.com/": TIE_A_TIE,
             },
         )
         # every result link resolves through the same stand-in fixture;
@@ -144,7 +145,7 @@ class TestSearch:
         monkeypatch.setattr(
             HowTo,
             "_parse",
-            lambda self: setattr(self, "_parsed", True) or setattr(
+            lambda self, html=None: setattr(self, "_parsed", True) or setattr(
                 self, "_title", "stub"
             ),
         )
@@ -155,14 +156,14 @@ class TestSearch:
         captured = {}
 
         def fake_get_html(url):
-            captured["url"] = url
-            return SEARCH_BITCOIN
+            captured.setdefault("url", url)
+            return SEARCH_BITCOIN if "search=" in url else TIE_A_TIE
 
         monkeypatch.setattr(pywikihow, "get_html", fake_get_html)
         monkeypatch.setattr(
             HowTo,
             "_parse",
-            lambda self: setattr(self, "_parsed", True) or setattr(
+            lambda self, html=None: setattr(self, "_parsed", True) or setattr(
                 self, "_title", "stub"
             ),
         )
@@ -247,7 +248,7 @@ class TestFailures:
         assert search_wikihow("x") == []
 
     def test_result_rows_without_a_link_raise(self, monkeypatch):
-        page = EMPTY_SEARCH.replace("<body>", '<body><div class="sr_text"></div>')
+        page = SEARCH_BITCOIN.decode().replace('class="result_link"', 'class="x"')
         _serve(monkeypatch, lambda url: _Reply(200, page))
         with pytest.raises(ParseError):
             search_wikihow("x")
@@ -263,8 +264,42 @@ class TestFailures:
         search = SEARCH_BITCOIN.decode()
         _serve(monkeypatch,
                lambda url: _Reply(200, search) if "search=" in url else _Reply(500))
-        with pytest.raises(requests.HTTPError):
+        with pytest.raises(ParseError, match="HTTP 500"):
             search_wikihow("x")
+
+    def test_an_empty_footer_element_is_no_result_row(self, monkeypatch):
+        # the saved search page without its rows keeps the empty "sr_text" footer
+        page = re.sub(r'<a class="result_link".*?</a>', "", SEARCH_BITCOIN.decode(), flags=re.S)
+        assert "result_link" not in page and '<div class="sr_text"></div>' in page
+        _serve(monkeypatch, lambda url: _Reply(200, page))
+        assert search_wikihow("x") == []
+
+    @pytest.mark.parametrize("dead", [_Reply(404), _Reply(500), _Reply(200, BLOCKED),
+                                      requests.ConnectionError("cut")],
+                             ids=["404", "500", "blocked", "cut"])
+    def test_one_dead_result_keeps_the_hits(self, monkeypatch, dead):
+        category = TIE_A_TIE.decode().replace('"wgNamespaceNumber":0', '"wgNamespaceNumber":14')
+
+        def answer(url):
+            if "search=" in url:
+                return _Reply(200, SEARCH_BITCOIN.decode())
+            if "Category:" in url:
+                return _Reply(200, category)
+            if url.endswith("/Send-Bitcoins"):
+                if isinstance(dead, Exception):
+                    raise dead
+                return dead
+            return _Reply(200, TIE_A_TIE.decode())
+
+        _serve(monkeypatch, answer)
+        hits = []
+        with pytest.raises(ParseError, match=r"^1 result page\(s\).*/Send-Bitcoins") as error:
+            for hit in pywikihow.WikiHow.search("x"):
+                hits.append(hit)
+        assert len(hits) == 13  # 15 results, one category, one dead
+        with pytest.raises(ParseError) as error:
+            search_wikihow("x")
+        assert len(error.value.results) == 10
 
     def test_timeout_has_a_default_and_can_change(self, monkeypatch):
         calls = _serve(monkeypatch, lambda url: _Reply(200, EMPTY_SEARCH))

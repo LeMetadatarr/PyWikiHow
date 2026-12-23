@@ -214,9 +214,10 @@ class HowTo:
             if pic:
                 self._steps[index]._picture = pic
 
-    def _parse(self):
+    def _parse(self, html=None):
         try:
-            html = get_html(self._url)
+            if html is None:
+                html = get_html(self._url)
             soup = bs4.BeautifulSoup(html, 'html.parser')
             self._parse_title(soup)
             self._parse_intro(soup)
@@ -270,36 +271,48 @@ class WikiHow:
 
     @staticmethod
     def search(search_term, max_results=-1, lang="en"):
+        """Yield the articles of the search results.
+
+        A failed search page raises at once. A result page that cannot be
+        read does not stop the search: after the last hit, one
+        :class:`ParseError` names all such pages and holds the hits.
+        """
         lang = lang.split("-")[0].lower()
         if lang not in WikiHow.lang2url:
             raise UnsupportedLanguage
         search_url = WikiHow.lang2url[lang] + \
                      "wikiHowTo?search=" + quote(search_term)
         html = get_html(search_url)
-        links = bs4.BeautifulSoup(html, 'html.parser').find_all('a', attrs={
-            'class': "result_link"})
+        soup = bs4.BeautifulSoup(html, 'html.parser')
+        links = soup.find_all('a', attrs={'class': "result_link"})
         # without a link, only a search page with no result rows means no match
         if not links and (b'"wgCanonicalSpecialPageName":"LSearch"' not in html
-                          or b'"sr_text"' in html):
+                          or soup.find(class_="result")):
             raise ParseError("not a search result page: " + search_url)
-        count = 1
-        error = None
+        results, failed = [], []
         for link in links:
             url = link.get('href')
             if not url.startswith("http"):
                 url = "http://" + url
             how_to = HowTo(url)
             try:
-                how_to._parse()
-            except ParseError as e:
-                error = e
+                page = get_html(url)
+                # a category or another wiki namespace is not an article
+                if re.search(rb'"wgNamespaceNumber":[1-9]', page):
+                    continue
+                how_to._parse(page)
+            except (requests.RequestException, ParseError) as e:
+                failed.append((url, e))
                 continue
+            results.append(how_to)
             yield how_to
-            count += 1
-            if 0 < max_results < count:
-                return
-        if count == 1 and error:
-            raise ParseError(f"no result page could be read: {error}") from error
+            if 0 < max_results <= len(results):
+                break
+        if failed:
+            named = "; ".join(f"{url}: {e}" for url, e in failed)
+            error = ParseError(f"{len(failed)} result page(s) could not be read: {named}")
+            error.results = results
+            raise error from failed[0][1]
 
 
 def search_wikihow(query, max_results=10, lang="en"):
