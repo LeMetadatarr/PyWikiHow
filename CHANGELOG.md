@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.1a2](https://github.com/LeMetadatarr/PyWikiHow/tree/1.0.1a2) (2026-12-23)
+
+[Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/1.0.1a1...1.0.1a2)
+
+**Merged pull requests:**
+
+- docs: README, docs index, navigation and agent hints [\#21](https://github.com/LeMetadatarr/PyWikiHow/pull/21) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [1.0.1a1](https://github.com/LeMetadatarr/PyWikiHow/tree/1.0.1a1) (2026-12-23)
 
 [Full Changelog](https://github.com/LeMetadatarr/PyWikiHow/compare/1.0.0a1...1.0.1a1)
@@ -7,7 +15,6 @@
 **Merged pull requests:**
 
 - fix: random page skips the cache, bold text stays in a step [\#22](https://github.com/LeMetadatarr/PyWikiHow/pull/22) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
-- docs: README, docs index, navigation and agent hints [\#21](https://github.com/LeMetadatarr/PyWikiHow/pull/21) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
 
 ## [1.0.0a1](https://github.com/LeMetadatarr/PyWikiHow/tree/1.0.0a1) (2026-12-23)
 
