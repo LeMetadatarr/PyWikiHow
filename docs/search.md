@@ -32,9 +32,9 @@ for how_to in pywikihow.WikiHow.search("how to learn python"):
 An article that cannot be read does not stop the search. The package logs a warning and goes on.
 
 - `search_wikihow` maps the address of each unread page to its error in `failed`. It raises `ParseError` only when there is no hit and a page failed.
-- `WikiHow.search` raises `ParseError` after the last hit, when a page failed and there are fewer hits than `max_results`.
+- `WikiHow.search` raises `ParseError` after the last hit, when a page failed and `max_results` was not reached. Without `max_results`, each failed page has this effect, so put the loop in a `try` block.
 
-An empty list without an error means that nothing matches. A result page that the package does not know raises `ParseError`.
+An empty list without an error means that nothing matches. A failed search page raises a `requests` exception. A result page that the package does not know raises `ParseError`.
 
 ---
 [← Prev](articles.md) · [Home](index.md) · [Next →](requests.md)
