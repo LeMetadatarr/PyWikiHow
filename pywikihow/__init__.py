@@ -2,18 +2,22 @@ import re
 from urllib.parse import quote, unquote
 
 import bs4
+import requests
 from pywikihow.exceptions import ParseError, UnsupportedLanguage
 from datetime import timedelta
 from requests_cache import CachedSession
 
 expire_after = timedelta(hours=1)
 session = CachedSession(backend='memory', expire_after=expire_after)
+#: seconds to wait for a reply; assign another value to change it
+timeout = 30
 
 
 def get_html(url):
     headers = {
         'User-Agent': "Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:41.0) Gecko/20100101 Firefox/41.0"}
-    r = session.get(url, headers=headers)
+    r = session.get(url, headers=headers, timeout=timeout)
+    r.raise_for_status()
     html = r.text.encode("utf8")
     return html
 
@@ -112,7 +116,7 @@ class HowTo:
 
     @property
     def n_steps(self):
-        return len(self._steps)
+        return len(self.steps)
 
     def print(self, extended=False):
         if not extended:
@@ -161,8 +165,12 @@ class HowTo:
                 stick_name = ''
             else:
                 stick_name = stick_name.text.strip()
+            # sections without a method label are told apart by their headline
+            part = stick_name
+            if not part and len(stickys) > 1:
+                part = stick_title.text.strip()
             step_html = sticky.find_all("div", {"class": "step"})
-            for (html_count, html) in enumerate(step_html):
+            for (html_count, html) in enumerate(step_html, 1):
                 # This finds and cleans weird tags from the step data
                 if html.script:
                     for script in html.find_all("script"):
@@ -175,7 +183,7 @@ class HowTo:
                 for _extra_div in html.find("b").find_all("div"):
                     summary = summary.replace(_extra_div.text, "")
 
-                step = HowToStep(html_count, summary, part=stick_name)
+                step = HowToStep(html_count, summary, part=part)
                 ex_step = html
                 for b in ex_step.find_all("b"):
                     b.decompose()
@@ -183,6 +191,8 @@ class HowTo:
                 if stick_name:
                     step._title = stick_title.text.strip()
                 self._steps.append(step)
+        if not self._steps:
+            raise ParseError("no steps found")
 
     def _parse_pictures(self, soup):
         # Step pictures are not nested inside their "step" div. Each one is
@@ -213,6 +223,8 @@ class HowTo:
             self._parse_steps(soup)
             self._parse_pictures(soup)
             self._parsed = True
+        except requests.RequestException:
+            raise
         except Exception as e:
             raise ParseError(str(e)) from e
 
@@ -264,22 +276,30 @@ class WikiHow:
         search_url = WikiHow.lang2url[lang] + \
                      "wikiHowTo?search=" + quote(search_term)
         html = get_html(search_url)
-        soup = bs4.BeautifulSoup(html, 'html.parser').find_all('a', attrs={
+        links = bs4.BeautifulSoup(html, 'html.parser').find_all('a', attrs={
             'class': "result_link"})
+        # without a link, only a search page with no result rows means no match
+        if not links and (b'"wgCanonicalSpecialPageName":"LSearch"' not in html
+                          or b'"sr_text"' in html):
+            raise ParseError("not a search result page: " + search_url)
         count = 1
-        for link in soup:
+        error = None
+        for link in links:
             url = link.get('href')
             if not url.startswith("http"):
                 url = "http://" + url
             how_to = HowTo(url)
             try:
                 how_to._parse()
-            except ParseError:
+            except ParseError as e:
+                error = e
                 continue
             yield how_to
             count += 1
             if 0 < max_results < count:
                 return
+        if count == 1 and error:
+            raise ParseError(f"no result page could be read: {error}") from error
 
 
 def search_wikihow(query, max_results=10, lang="en"):

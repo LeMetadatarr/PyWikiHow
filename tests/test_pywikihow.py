@@ -1,6 +1,7 @@
 import os
 
 import pytest
+import requests
 
 import pywikihow
 from pywikihow import HowTo, RandomHowTo, search_wikihow
@@ -200,3 +201,101 @@ class TestMalformedInput:
             pytest.fail("expected ParseError")
         except ParseError as exc:
             assert exc.__cause__ is not None
+
+
+class _Reply:
+    def __init__(self, status=200, text=""):
+        self.status_code, self.text = status, text
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise requests.HTTPError(f"HTTP {self.status_code}")
+
+
+def _serve(monkeypatch, answer):
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(kwargs)
+        return answer(url)
+
+    monkeypatch.setattr(pywikihow.session, "get", get)
+    return calls
+
+
+EMPTY_SEARCH = ('<html><script>mw.config.set({"wgCanonicalSpecialPageName":"LSearch"});'
+                '</script><body></body></html>')
+BLOCKED = "<html><title>Just a moment...</title></html>"
+
+
+class TestFailures:
+    @pytest.mark.parametrize("status", [403, 429, 500])
+    def test_an_error_status_raises(self, monkeypatch, status):
+        _serve(monkeypatch, lambda url: _Reply(status, "<html>err</html>"))
+        with pytest.raises(requests.HTTPError):
+            search_wikihow("x")
+        with pytest.raises(requests.HTTPError):
+            HowTo("https://www.wikihow.com/Tie-a-Tie").title
+
+    def test_a_block_page_raises(self, monkeypatch):
+        _serve(monkeypatch, lambda url: _Reply(200, BLOCKED))
+        with pytest.raises(ParseError):
+            search_wikihow("x")
+
+    def test_no_match_is_an_empty_list(self, monkeypatch):
+        _serve(monkeypatch, lambda url: _Reply(200, EMPTY_SEARCH))
+        assert search_wikihow("x") == []
+
+    def test_result_rows_without_a_link_raise(self, monkeypatch):
+        page = EMPTY_SEARCH.replace("<body>", '<body><div class="sr_text"></div>')
+        _serve(monkeypatch, lambda url: _Reply(200, page))
+        with pytest.raises(ParseError):
+            search_wikihow("x")
+
+    def test_no_readable_result_raises(self, monkeypatch):
+        search = SEARCH_BITCOIN.decode()
+        _serve(monkeypatch,
+               lambda url: _Reply(200, search if "search=" in url else BLOCKED))
+        with pytest.raises(ParseError):
+            search_wikihow("x")
+
+    def test_a_failed_article_request_raises(self, monkeypatch):
+        search = SEARCH_BITCOIN.decode()
+        _serve(monkeypatch,
+               lambda url: _Reply(200, search) if "search=" in url else _Reply(500))
+        with pytest.raises(requests.HTTPError):
+            search_wikihow("x")
+
+    def test_timeout_has_a_default_and_can_change(self, monkeypatch):
+        calls = _serve(monkeypatch, lambda url: _Reply(200, EMPTY_SEARCH))
+        search_wikihow("x")
+        monkeypatch.setattr(pywikihow, "timeout", 5)
+        search_wikihow("y")
+        assert [c["timeout"] for c in calls] == [30, 5]
+
+
+class TestStepNumbers:
+    def test_numbers_count_from_one_in_each_part(self, monkeypatch):
+        _patch_get_html(monkeypatch, {"Fold-a-Fitted-Sheet": FOLD_FITTED_SHEET})
+        how = HowTo("https://www.wikihow.com/Fold-a-Fitted-Sheet")
+        parts = {}
+        for step in how.steps:
+            parts.setdefault(step.part, []).append(step.number)
+        assert len(parts) == 3
+        for numbers in parts.values():
+            assert numbers == list(range(1, len(numbers) + 1))
+
+    def test_n_steps_reads_the_page(self, monkeypatch):
+        _patch_get_html(monkeypatch, {"Tie-a-Tie": TIE_A_TIE})
+        assert HowTo("https://www.wikihow.com/Tie-a-Tie").n_steps == 36
+
+    def test_n_steps_of_a_failed_page_raises(self, monkeypatch):
+        _patch_get_html(monkeypatch, {"Gone": NOT_FOUND})
+        with pytest.raises(ParseError):
+            HowTo("https://www.wikihow.com/Gone").n_steps
+
+    def test_a_page_without_steps_raises(self, monkeypatch):
+        page = TIE_A_TIE.replace(b"section steps", b"section moves")
+        _patch_get_html(monkeypatch, {"Tie-a-Tie": page})
+        with pytest.raises(ParseError):
+            HowTo("https://www.wikihow.com/Tie-a-Tie").n_steps
