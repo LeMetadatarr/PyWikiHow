@@ -1,109 +1,74 @@
 # PyWikiHow
+<!-- agent-hint
+covers: what the package does, install, one example, links
+source: pywikihow/__init__.py, pyproject.toml
+generated: no
+verify: python ../.github/scripts/check_examples.py
+see: docs/index.md
+-->
 
-PyWikiHow is an unofficial Python API for WikiHow. It uses BeautifulSoup to scrape a WikiHow page and return structured data: an intro, an ordered list of steps, and a title. It also supports search and random-article lookup.
+PyWikiHow is an unofficial Python client for wikiHow. It reads an article into a title, an introduction and a list of steps. It also searches and gets a random article.
 
-- [Installation](#installation)
-- [Usage](#usage)
-  * [Random How To](#random-how-to)
-  * [Searching](#searching)
-  * [Parsing](#parsing)
-- [License](#license)
+## Install
 
-## Installation
+Python 3.11 or later.
 
 ```bash
-pip install pywikihow
+uv venv
+source .venv/bin/activate
+uv pip install --prerelease=allow pywikihow
 ```
 
-## Usage
+## Example
 
-### Random How To
-
-Get a random WikiHow article.
+This example sends nothing to wikiHow. A session of its own gives a made-up article.
 
 ```python
-from pywikihow import RandomHowTo
+import requests
+import pywikihow
 
-how_to = RandomHowTo()
-how_to.print()
-
-```
-
-### Searching
-
-```python
-from pywikihow import WikiHow, search_wikihow
+PAGE = """<h1 class="title_lg"><a href="https://www.wikihow.com/Water-a-Plant">How to Water a Plant</a></h1>
+<div class="mf-section-0">A made-up introduction.</div>
+<div class="section steps sticky"><span class="mw-headline">Steps</span>
+<div class="step"><b>Check the soil.</b> It must be dry.</div>
+<div class="step"><b>Pour water.</b> Stop when it drains.</div></div>"""
 
 
-max_results = 1  # default for optional argument is 10
-how_tos = search_wikihow("how to learn programming", max_results)
-assert len(how_tos) == 1
-how_tos[0].print()
+class MadeUpSite(requests.Session):
+    def get(self, url, **kwargs):
+        reply = requests.Response()
+        reply.status_code, reply.url, reply.encoding = 200, url, "utf-8"
+        reply._content = PAGE.encode()
+        return reply
 
 
-# for unlimited entries, use the generator instead
-for how_to in WikiHow.search("how to learn python"):
-    how_to.print()
+pywikihow.session = MadeUpSite()
 
-```
-
-### Parsing
-
-Read and use `HowTo` objects.
-
-```python
-from pywikihow import HowTo
-
-how_to = HowTo("https://www.wikihow.com/Train-a-Dog")
-
-data = how_to.as_dict()
-
-print(how_to.url)
+how_to = pywikihow.HowTo("https://www.wikihow.com/Water-a-Plant")
 print(how_to.title)
-print(how_to.intro)
-print(how_to.n_steps)
-print(how_to.summary)
-
-first_step = how_to.steps[0]
-first_step.print()
-data = first_step.as_dict()
-
-how_to.print(extended=True)
-
-```
-
-Some articles divide their steps into parts. The `part` field of a step holds the name of its parent part. `number` counts from 1 in each part, so `part` and `number` together identify a step.
-
-```python
-print(first_step.part)
-```
-
-Not every step has an illustration. When one exists, the `picture` field holds its URL; otherwise it is `None`.
-
-```python
 for step in how_to.steps:
-    if step.picture:
-        print(step.number, step.picture)
+    print(step.number, step.summary)
 ```
 
-### Errors
-
-A failed request raises a `requests` exception. A page that is not the expected page raises `pywikihow.exceptions.ParseError`, so an empty search result means no match.
-
-A result page of a search that cannot be read does not stop the search. `search_wikihow` logs a warning and returns the other hits in a list; its `failed` attribute maps each unread page to its error. It raises `ParseError` only when there is no hit and a page failed. It stops at `max_results` hits. `WikiHow.search` yields the hits, and when a failed page left fewer than `max_results` of them, raises `ParseError` after the last one.
-
-```python
-how_tos = search_wikihow("buy bitcoin")
-for url, error in how_tos.failed.items():
-    print(url, error)
+```text
+Water a Plant
+1 Check the soil.
+2 Pour water.
 ```
- A request waits 30 seconds at most; assign `pywikihow.timeout` to change this.
 
-### ToDo
+## Documentation
 
-- Add parser for tips
-- Add parser for warnings
+| Page | Content |
+| :--- | :--- |
+| [Index](docs/index.md) | The reading order |
+| [Articles](docs/articles.md) | Articles, steps, languages |
+| [Search](docs/search.md) | Search results and unread pages |
+| [Requests and errors](docs/requests.md) | Time limit, cache, errors |
 
-## License
+## Terms
 
-PyWikiHow is released under the [MIT License](LICENSE.md).
+You are responsible for the terms of the site.
+
+## Licence
+
+MIT, see [LICENSE.md](LICENSE.md).
